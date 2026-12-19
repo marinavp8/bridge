@@ -1,0 +1,36 @@
+{
+  "threshold": 2,
+  "committeeSize": 3,
+  "epochLength": 45,
+  "validators": [
+    "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+    "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+    "0x90F79bf6EB2c4f870365E785982E1f101E93b906",
+    "0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc",
+    "0x976EA74026E726554dB657fA54763abd0C3a0aa9",
+    "0x14dC79964da2C08b23698B3D3cc7Ca32193d9955",
+    "0x23618e81E3f5cdF7f54C3d65f7FBc0aBf5B21E8f"
+  ],
+  "chains": {
+    "A": {
+      "id": 31337,
+      "name": "Red A",
+      "rpc": "http://127.0.0.1:8545",
+      "bridge": "0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512",
+      "token": "0x5FbDB2315678afecb367f032d93F642f64180aa3",
+      "symbol": "TKA",
+      "kind": "lock",
+      "fromBlock": 0
+    },
+    "B": {
+      "id": 31338,
+      "name": "Red B",
+      "rpc": "http://127.0.0.1:8546",
+      "bridge": "0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512",
+      "token": "0x5FbDB2315678afecb367f032d93F642f64180aa3",
+      "symbol": "wTKA",
+      "kind": "mint",
+      "fromBlock": 0
+    }
+  }
+}

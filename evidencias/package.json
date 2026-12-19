@@ -1,0 +1,12 @@
+{
+  "name": "evidencias",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "generar": "node generar.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.2"
+  }
+}

@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Arquitectura · Bridge A ⇄ B</title>
+<style>
+:root{--bg:#0b0d12;--panel:#12151d;--panel2:#181c27;--line:#262c3b;--txt:#e7eaf2;--mut:#8b93a7;--a:#2dd4bf;--b:#a78bfa;--v:#fbbf24;--ok:#4ade80;--err:#f87171;--mono:ui-monospace,"SF Mono",Menlo,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.55 "Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:32px 22px 80px}
+h1{font-size:28px;margin:0 0 4px}h1 small{display:block;font:13px var(--mono);color:var(--mut);margin-top:6px;font-weight:400}
+h2{font-size:19px;margin:44px 0 14px;padding-top:18px;border-top:1px solid var(--line)}
+h3{font-size:15px;margin:0 0 8px}
+p{color:#c4cada;margin:8px 0}
+code{font:13px var(--mono);background:var(--panel2);padding:1px 6px;border-radius:5px;color:#d7defa}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.card.a{border-top:3px solid var(--a)}.card.b{border-top:3px solid var(--b)}.card.v{border-top:3px solid var(--v)}
+.card ul{margin:6px 0 0;padding-left:18px;color:#c4cada;font-size:14px}
+svg{width:100%;height:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+svg text{font-family:ui-monospace,Menlo,monospace;fill:var(--txt)}
+.s{font-size:11px;fill:var(--mut)!important}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{text-align:left;color:var(--mut);font-weight:500;padding:7px 9px;border-bottom:1px solid var(--line)}
+td{padding:8px 9px;border-bottom:1px solid #1c2130;vertical-align:top}td:first-child{font-family:var(--mono);white-space:nowrap}
+.seq{display:flex;flex-direction:column;gap:6px;counter-reset:n}
+.seq div{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--a);border-radius:10px;padding:9px 14px;font-size:14px;counter-increment:n}
+.seq div::before{content:counter(n);display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;border-radius:50%;background:var(--panel2);margin-right:10px;font:12px var(--mono)}
+.seq.ba div{border-left-color:var(--b)}.seq div.v{border-left-color:var(--v)}
+.risk td:first-child{font-family:inherit;white-space:normal;font-weight:600}
+</style>
+</head>
+<body>
+<main>
+<h1>Bridge A ⇄ B <small>Arquitectura · dos redes EVM (anvil) · lock/mint y burn/unlock · pool de 7 validadores, comité aleatorio de 3 por época (2 de 3)</small></h1>
+<p>Un token ERC‑20 vive en la <b>Red A</b>. Para moverlo a la <b>Red B</b> se bloquea en A y se acuña un wrapped en B; para volver, se quema en B y se desbloquea en A. Un conjunto de <b>validadores externos</b>, procesos fuera de la cadena con claves propias, es quien autoriza cada entrega. No hay relayer central ni oráculo.</p>
+
+<h2>1. Vista general</h2>
+<svg viewBox="0 0 1060 520" role="img" aria-label="Diagrama de arquitectura">
+  <defs>
+    <marker id="ar" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0L9 4.5L0 9z" fill="#8b93a7"/></marker>
+    <marker id="aa" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0L9 4.5L0 9z" fill="#2dd4bf"/></marker>
+    <marker id="ab" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0L9 4.5L0 9z" fill="#a78bfa"/></marker>
+    <marker id="av" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0L9 4.5L0 9z" fill="#fbbf24"/></marker>
+  </defs>
+  <!-- Red A -->
+  <rect x="20" y="20" width="330" height="340" rx="16" fill="#0f2a28" stroke="#2dd4bf" stroke-dasharray="6 5"/>
+  <text x="38" y="46" font-size="14" font-weight="700" style="fill:#2dd4bf">RED A · anvil :8545 · chainId 31337</text>
+  <rect x="45" y="70" width="280" height="100" rx="10" fill="#12151d" stroke="#2dd4bf"/>
+  <text x="60" y="95" font-size="14" font-weight="700">BridgeLock</text>
+  <text x="60" y="115" class="s">lock(amount,to) → Initiated</text>
+  <text x="60" y="132" class="s">confirm() ⇒ unlock</text>
+  <text x="60" y="152" class="s">pausa · límites · validadores</text>
+  <rect x="45" y="230" width="280" height="100" rx="10" fill="#12151d" stroke="#2dd4bf"/>
+  <text x="60" y="255" font-size="14" font-weight="700">TestToken (TKA)</text>
+  <text x="60" y="275" class="s">ERC‑20 original · faucet abierto (demo)</text>
+  <text x="60" y="295" class="s">El saldo bloqueado queda en BridgeLock</text>
+  <line x1="185" y1="170" x2="185" y2="228" stroke="#2dd4bf" marker-end="url(#aa)"/>
+  <text x="195" y="204" class="s">transferFrom / transfer</text>
+
+  <!-- Red B -->
+  <rect x="710" y="20" width="330" height="340" rx="16" fill="#1d1738" stroke="#a78bfa" stroke-dasharray="6 5"/>
+  <text x="728" y="46" font-size="14" font-weight="700" style="fill:#a78bfa">RED B · anvil :8546 · chainId 31338</text>
+  <rect x="735" y="70" width="280" height="100" rx="10" fill="#12151d" stroke="#a78bfa"/>
+  <text x="750" y="95" font-size="14" font-weight="700">BridgeMint</text>
+  <text x="750" y="115" class="s">burn(amount,to) → Initiated</text>
+  <text x="750" y="132" class="s">confirm() ⇒ mint</text>
+  <text x="750" y="152" class="s">pausa · límites · validadores</text>
+  <rect x="735" y="230" width="280" height="100" rx="10" fill="#12151d" stroke="#a78bfa"/>
+  <text x="750" y="255" font-size="14" font-weight="700">WrappedToken (wTKA)</text>
+  <text x="750" y="275" class="s">bridgeMint / bridgeBurn solo el puente</text>
+  <text x="750" y="295" class="s">supply wTKA = TKA bloqueado en A</text>
+  <line x1="875" y1="170" x2="875" y2="228" stroke="#a78bfa" marker-end="url(#ab)"/>
+  <text x="885" y="204" class="s">mint / burn</text>
+
+  <!-- Validadores -->
+  <rect x="385" y="60" width="290" height="260" rx="16" fill="#2a2208" stroke="#fbbf24" stroke-dasharray="6 5"/>
+  <text x="403" y="86" font-size="14" font-weight="700" style="fill:#fbbf24">POOL DE 7 VALIDADORES (off‑chain)</text>
+  <g font-size="12">
+    <rect x="410" y="105" width="240" height="46" rx="8" fill="#12151d" stroke="#fbbf24"/><text x="424" y="125">validator.js · cuenta 1</text><text x="424" y="141" class="s">clave propia · sondea ambas redes</text>
+    <rect x="410" y="165" width="240" height="46" rx="8" fill="#12151d" stroke="#fbbf24"/><text x="424" y="185">validator.js · cuenta 2</text><text x="424" y="201" class="s">clave propia · sondea ambas redes</text>
+    <rect x="410" y="225" width="240" height="46" rx="8" fill="#12151d" stroke="#fbbf24"/><text x="424" y="245">validator.js · cuentas 3, 5, 6, 7, 8</text><text x="424" y="261" class="s">… solo confirman si están en el comité</text>
+  </g>
+  <text x="403" y="300" class="s">comité de 3 al azar por época · 2 de 3 confirman</text>
+
+  <!-- Flechas validadores -->
+  <path d="M385 130 L350 120" stroke="#fbbf24" fill="none" marker-end="url(#av)"/>
+  <path d="M675 130 L710 120" stroke="#fbbf24" fill="none" marker-end="url(#av)"/>
+  <text x="352" y="140" class="s">eventos / confirm</text><text x="640" y="150" class="s">eventos / confirm</text>
+
+  <!-- Usuario y web -->
+  <rect x="330" y="400" width="400" height="100" rx="14" fill="#12151d" stroke="#8b93a7"/>
+  <text x="350" y="428" font-size="14" font-weight="700">Web (index.html + app.js, ethers) :8080</text>
+  <text x="350" y="448" class="s">Puente A→B / B→A · estado de transferencias</text>
+  <text x="350" y="466" class="s">Administración: pausa, límites, validadores, umbral</text>
+  <text x="350" y="484" class="s">Lectura por RPC · escritura con la wallet (MetaMask)</text>
+  <path d="M330 440 C 200 440, 190 400, 190 362" stroke="#2dd4bf" fill="none" marker-end="url(#aa)"/>
+  <path d="M730 440 C 860 440, 870 400, 870 362" stroke="#a78bfa" fill="none" marker-end="url(#ab)"/>
+  <text x="60" y="400" class="s">lock · approve · admin</text><text x="820" y="400" class="s">burn · admin</text>
+  <rect x="40" y="440" width="150" height="46" rx="10" fill="#12151d" stroke="#8b93a7"/><text x="56" y="468" font-size="12">Usuario + wallet</text>
+  <line x1="190" y1="463" x2="330" y2="463" stroke="#8b93a7" marker-end="url(#ar)"/>
+</svg>
+
+<h2>2. Componentes</h2>
+<div class="grid">
+  <div class="card a"><h3>BridgeLock · Red A</h3><ul>
+    <li><code>lock(amount, to)</code>: cobra con <code>transferFrom</code> (requiere approve) y emite <code>Initiated</code>.</li>
+    <li><code>_release</code>: <code>transfer</code> del token bloqueado al destinatario (unlock).</li>
+    <li>Custodia el colateral: el saldo de TKA en el contrato respalda el wTKA en circulación.</li></ul></div>
+  <div class="card b"><h3>BridgeMint + WrappedToken · Red B</h3><ul>
+    <li><code>burn(amount, to)</code>: quema del llamante sin approve y emite <code>Initiated</code>.</li>
+    <li><code>_release</code>: <code>bridgeMint</code> al destinatario.</li>
+    <li>El wTKA solo lo acuña y quema el puente. <code>setBridge</code> se ejecuta una vez.</li></ul></div>
+  <div class="card"><h3>BridgeBase (común)</h3><ul>
+    <li>Hereda <code>AccessControl</code>, <code>Pausable</code> y <code>ReentrancyGuard</code> de OpenZeppelin.</li>
+    <li>Límites, validadores M de N, contador <code>nonce</code> y <code>confirm()</code>.</li>
+    <li><code>transferId = keccak(srcChainId, nonce, to, amount)</code> identifica cada propuesta entrante.</li></ul></div>
+  <div class="card v"><h3>Validador (<code>validator/validator.js</code>)</h3><ul>
+    <li>Cada ciclo (1 s) lee <code>Initiated</code> de A y de B desde su cursor.</li>
+    <li>Si no ha confirmado ni se ha ejecutado, envía <code>confirm(nonce,to,amount)</code> al destino.</li>
+    <li>Reintenta si revierte, por ejemplo por límite diario o pausa. <code>CONFIRMATIONS</code> añade espera ante reorgs.</li></ul></div>
+  <div class="card"><h3>Despliegue (<code>desplegar.sh</code>)</h3><ul>
+    <li>2 × anvil, <code>validator/deploy.js</code> (ethers + artefactos de forge) y <code>web/config.json</code>.</li>
+    <li>7 validadores en segundo plano y la web estática en :8080.</li>
+    <li><code>parar.sh</code> mata procesos y libera puertos.</li></ul></div>
+  <div class="card"><h3>Web</h3><ul>
+    <li>Sin framework: HTML + <code>app.js</code> + ethers UMD local.</li>
+    <li>Lee <code>config.json</code>, sondea cada 3 s, valida límites antes de enviar.</li>
+    <li>Cambia o añade la red en la wallet automáticamente.</li></ul></div>
+</div>
+
+<h2>3. Flujo A → B (lock → mint)</h2>
+<div class="seq">
+  <div>El usuario aprueba TKA a <code>BridgeLock</code> y llama a <code>lock(amount, to)</code>. Se comprueban pausa, mínimo, máximo por envío y límite diario de salida.</div>
+  <div>TKA pasa del usuario al contrato y se emite <code>Initiated(nonce, from, to, amount)</code>.</div>
+  <div class="v">Cada validador ve el evento y llama a <code>BridgeMint.confirm(nonce,to,amount)</code>. Se registra <code>Confirmed</code>.</div>
+  <div class="v">La confirmación que alcanza el umbral marca la propuesta ejecutada, aplica el límite diario de entrada y acuña wTKA al destinatario (<code>Executed</code>).</div>
+  <div>La web muestra «Validando n/2» y después «Completada».</div>
+</div>
+
+<h2>4. Flujo B → A (burn → unlock)</h2>
+<div class="seq ba">
+  <div>El usuario llama a <code>BridgeMint.burn(amount, to)</code>. Mismas comprobaciones de pausa y límites; el wTKA se quema directamente.</div>
+  <div>Se emite <code>Initiated</code> en la Red B.</div>
+  <div class="v">Los validadores llaman a <code>BridgeLock.confirm(...)</code> en la Red A.</div>
+  <div class="v">Al llegar al umbral, <code>BridgeLock</code> transfiere TKA bloqueado al destinatario (unlock).</div>
+</div>
+
+<h2>5. Comité aleatorio por época</h2>
+<p>Los validadores registrados forman un <b>pool</b> (7). Cada puente elige de él un <b>comité de 3</b> que vale una <b>época</b> (45 s en la demo) y solo sus miembros pueden confirmar. Cada red tiene su propio comité.</p>
+<div class="seq">
+  <div><code>rotate()</code> lo puede llamar cualquiera cuando el comité ha caducado. Elige 3 distintos con un Fisher‑Yates parcial sobre una semilla <code>keccak(prevrandao, blockhash, época, contrato)</code>.</div>
+  <div>Si hay transferencias pendientes y el comité caducó, el primer validador que lo ve rota; los demás ven la época nueva.</div>
+  <div class="v">Solo los 3 elegidos pueden llamar a <code>confirm</code>: un validador del pool que no está en el comité revierte con <code>NotInCommittee</code>.</div>
+  <div class="v">Las confirmaciones están ligadas a la época: al cambiar de comité la propuesta empieza de cero, así no se mezclan miembros de comités distintos. Si el comité está caído, la rotación lo sustituye (hace de timeout).</div>
+</div>
+<p>Con un tercio del pool comprometido, un comité de 3 sigue dejando una probabilidad no despreciable (~26 %) de que salgan 2 del atacante. Para subir la seguridad: más tamaño de comité y umbral (<code>setCommittee</code>, <code>setThreshold</code>), stake por validador y una fuente de azar robusta.</p>
+
+<h2>6. Seguridad: pausa, límites y roles</h2>
+<table>
+<tr><th>Control</th><th>Quién</th><th>Efecto</th></tr>
+<tr><td>pause / unpause</td><td>PAUSER_ROLE</td><td>Bloquea <code>lock</code>/<code>burn</code> y <code>confirm</code> en esa red. Las transferencias en curso esperan.</td></tr>
+<tr><td>setLimits(min, max, diario)</td><td>DEFAULT_ADMIN_ROLE</td><td>Mínimo y máximo por envío y tope por ventana de 24 h. Se exige 0 &lt; min ≤ max ≤ diario. Se aplica al salir y al entregar (ventanas separadas).</td></tr>
+<tr><td>add/removeValidator, setThreshold, setCommittee</td><td>DEFAULT_ADMIN_ROLE</td><td>Gestiona el pool, el umbral y el tamaño/época del comité. No deja el pool por debajo del comité ni el umbral por encima.</td></tr>
+<tr><td>rotate</td><td>Cualquiera</td><td>Renueva el comité solo si la época ha caducado.</td></tr>
+<tr><td>confirm</td><td>Solo el comité vigente</td><td>Una confirmación por validador y propuesta. Una propuesta ya ejecutada no se repite (anti‑replay).</td></tr>
+<tr><td>bridgeMint / bridgeBurn</td><td>Solo el puente</td><td>Nadie más puede crear wTKA.</td></tr>
+</table>
+
+<h2>7. Modelo de confianza y límites conocidos</h2>
+<table class="risk">
+<tr><th>Tema</th><th>Situación</th></tr>
+<tr><td>Azar</td><td>La semilla usa <code>prevrandao</code> y <code>blockhash</code>, que un productor de bloques puede sesgar, y quien llama a <code>rotate()</code> elige cuándo. En producción: VRF, drand o commit‑reveal.</td></tr>
+<tr><td>Confianza</td><td>Con 2 miembros del comité comprometidos se podría acuñar o desbloquear sin respaldo. El límite por envío y el diario acotan el daño, y la pausa permite frenar.</td></tr>
+<tr><td>Propuestas falsas</td><td>Un validador solo no puede ejecutar nada. Si confirma parámetros distintos (otra cantidad o destinatario), crea otra propuesta que no suma con la legítima.</td></tr>
+<tr><td>Límite en entrada</td><td>Si la entrega supera el tope diario, la última confirmación revierte y se reintenta al liberarse la ventana.</td></tr>
+<tr><td>Reorgs</td><td>En anvil no hay; en redes reales hay que subir <code>CONFIRMATIONS</code> en los validadores.</td></tr>
+<tr><td>Umbral y propuestas abiertas</td><td>Bajar el umbral no ejecuta propuestas ya existentes hasta la siguiente confirmación; quitar un validador no retira su confirmación previa.</td></tr>
+<tr><td>Solo para local</td><td>Mnemónico público de anvil, <code>mint</code> abierto en TestToken, claves de validadores en el mismo equipo. Para producción: claves en HSM/KMS en máquinas separadas, admin en multisig, auditoría y tokens sin faucet.</td></tr>
+</table>
+
+<h2>8. Estructura del proyecto</h2>
+<div class="card"><pre style="margin:0;font:13px/1.6 ui-monospace,Menlo,monospace;color:#c4cada">src/            BridgeBase · BridgeLock · BridgeMint · WrappedToken · TestToken
+test/           Bridge.t.sol  (Foundry, 15 tests)
+validator/      deploy.js · validator.js · common.js
+web/            index.html · app.js · style.css · ethers.umd.min.js · config.json (generado)
+desplegar.sh    2 anvil + deploy + 3 validadores + web
+parar.sh        detiene todo
+.run/           logs y pids (generado)</pre></div>
+</main>
+</body>
+</html>

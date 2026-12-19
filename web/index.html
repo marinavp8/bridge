@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bridge A ⇄ B</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><span class="dot a"></span><span class="dot b"></span> Bridge <small>lock·mint / burn·unlock</small></div>
+  <nav>
+    <button class="tab active" data-tab="bridge">Puente</button>
+    <button class="tab" data-tab="admin">Administración</button>
+  </nav>
+  <div class="right">
+    <span id="net-a" class="chip">A …</span><span id="net-b" class="chip">B …</span>
+    <button id="connect" class="btn ghost">Conectar wallet</button>
+  </div>
+</header>
+
+<main>
+<section id="tab-bridge" class="tabpane">
+  <div class="card swap">
+    <div class="box" id="from-box">
+      <div class="row"><span class="lbl">Desde</span><span class="net" id="from-net"></span></div>
+      <div class="row big">
+        <input id="amount" inputmode="decimal" placeholder="0.0" autocomplete="off">
+        <span id="from-sym" class="sym"></span>
+      </div>
+      <div class="row sub"><span>Saldo: <b id="from-bal">–</b></span><button id="max" class="link">MAX</button></div>
+    </div>
+
+    <button id="flip" class="flip" title="Invertir dirección">⇅</button>
+
+    <div class="box" id="to-box">
+      <div class="row"><span class="lbl">Hacia</span><span class="net" id="to-net"></span></div>
+      <div class="row big"><span id="to-amount" class="out">0.0</span><span id="to-sym" class="sym"></span></div>
+      <div class="row sub"><span>Saldo: <b id="to-bal">–</b></span></div>
+      <label class="recv">Destinatario <input id="recipient" placeholder="0x… (por defecto, tu cuenta)" spellcheck="false"></label>
+    </div>
+
+    <dl class="limits" id="limits"></dl>
+    <div id="paused-banner" class="banner" hidden></div>
+    <button id="go" class="btn primary wide" disabled>Conecta tu wallet</button>
+    <p id="msg" class="msg"></p>
+    <div class="faucet">¿Sin fondos? <button id="faucet" class="link">Pedir 1000 TKA de prueba en Red A</button></div>
+  </div>
+
+  <div class="card">
+    <h2>Mis transferencias</h2>
+    <table id="history"><thead><tr><th>Ruta</th><th>Nº</th><th>Cantidad</th><th>Destinatario</th><th>Estado</th></tr></thead><tbody></tbody></table>
+    <p id="history-empty" class="muted">Conecta tu wallet para ver tus transferencias.</p>
+  </div>
+</section>
+
+<section id="tab-admin" class="tabpane" hidden>
+  <p class="muted pad">Las acciones requieren la wallet con rol admin/pauser (en local, la cuenta 0 de anvil). La web cambia de red automáticamente.</p>
+  <div class="admin-grid" id="admin"></div>
+</section>
+</main>
+
+<script src="ethers.umd.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
